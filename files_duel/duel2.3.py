@@ -1,0 +1,185 @@
+import pygame
+import os
+from math import sqrt
+from duelSettings import *
+import choose, skills
+
+pygame.init()
+
+#fill the screen with RGB collors
+#update the display
+
+
+def draw_winner(red_hp, yellow_hp, winner_text, red_score, yellow_score, red_list, yellow_list):
+    #deterine who wins
+
+    if red_hp <= 0:
+        winner_text = "Hong Bo Wins!"
+        yellow_score += 1
+        #BO_WINS_SOUND.play()
+    if yellow_hp <= 0:
+        winner_text = "Cai Zong Wins!"
+        red_score += 1
+    #CAI_WINS_SOUND.play()
+    if winner_text != '':
+        red_list = []
+        yellow_list = []
+        WIN_SOUND.play()
+        draw_text = WINNER_FONT.render(winner_text, 1, WHITE)
+        WIN.blit(draw_text, (WIDTH/2 - draw_text.get_width()/2, HEIGHT/2 -draw_text.get_height()/2))    
+        score_text = WINNER_FONT.render((str(red_score) + " : "+ str(yellow_score)), 1, PINK)
+        WIN.blit(score_text, (400, 400))
+        pygame.display.update()
+        pygame.time.delay(5000)
+
+        main()
+
+def warning_sign(warning_text, player):
+    draw_sign = WARNING_FONT.render(warning_text, 1, RED)
+    WIN.blit(draw_sign, (player.x -20, player.y -40))
+    pygame.display.update()
+
+#red controls
+def red_handle_movement(keys_pressed, red, RED_VEL):
+        if keys_pressed[pygame.K_a] and red.x - RED_VEL>=0: #LEFT
+            red.x -= RED_VEL
+        if keys_pressed[pygame.K_w] and red.y - RED_VEL>=0: #UP
+            red.y -= RED_VEL
+        if keys_pressed[pygame.K_d] and red.x + RED_VEL<= 850: #RIGHT
+            red.x += RED_VEL
+        if keys_pressed[pygame.K_s] and red.y + RED_VEL<= HEIGHT -55: #DOWN
+            red.y += RED_VEL
+
+#yellow controls
+def yellow_handle_movement(keys_pressed, yellow, YELLOW_VEL):
+        if keys_pressed[pygame.K_LEFT] and yellow.x - YELLOW_VEL >= 0: #LEFT
+            yellow.x -= YELLOW_VEL
+        if keys_pressed[pygame.K_UP] and yellow.y - YELLOW_VEL>=0: #UP
+            yellow.y -= YELLOW_VEL
+        if keys_pressed[pygame.K_RIGHT] and yellow.x + YELLOW_VEL <= 850: #RIGHT
+            yellow.x += YELLOW_VEL
+        if keys_pressed[pygame.K_DOWN] and yellow.y + YELLOW_VEL <= HEIGHT - 55: #DOWN
+            yellow.y += YELLOW_VEL
+
+#bullets trajectories
+def handle_bullets(red_bullets, yellow_bullets, red, yellow, BULLET_VEL, multiplier_red, multiplier_yellow, signal):
+    #homing missiless
+    x_displacement = int((yellow.x + SHIP_WIDTH/2) - (red.x + SHIP_WIDTH/2))
+    y_displacement = int((yellow.y + SHIP_HEIGHT/2)- (red.y +SHIP_HEIGHT/2))
+    displacement = sqrt(x_displacement**2 + y_displacement**2)
+    x_velocity = (x_displacement/displacement) * BULLET_VEL
+    y_velocity = (y_displacement/displacement) * BULLET_VEL
+
+    for bullet in red_bullets:
+        bullet.x += x_velocity * multiplier_red
+        bullet.y += y_velocity * multiplier_red
+        if yellow.colliderect(bullet):
+            pygame.event.post(pygame.event.Event(YELLOW_HIT))
+            red_bullets.remove(bullet)
+        
+        #judge if exceed boundary
+        elif bullet.x >= 950:
+            red_bullets.remove(bullet)
+        elif bullet.x <= -50:
+            red_bullets.remove(bullet)
+        elif bullet.y < -50:
+            red_bullets.remove(bullet)
+        elif bullet.y > 550:
+            red_bullets.remove(bullet)
+
+
+    for bullet in yellow_bullets:
+        bullet.x -= x_velocity * multiplier_yellow
+        bullet.y -= y_velocity * multiplier_yellow
+        if red.colliderect(bullet):
+            pygame.event.post(pygame.event.Event(RED_HIT))
+            yellow_bullets.remove(bullet)
+        elif bullet.x >= 950:
+            yellow_bullets.remove(bullet)
+        elif bullet.x <= -50:
+            yellow_bullets.remove(bullet)
+        elif bullet.y < -50:
+            yellow_bullets.remove(bullet)
+        elif bullet.y > 550:
+            yellow_bullets.remove(bullet)
+
+
+
+def main():
+    #def hitbox
+    red = pygame.Rect(100, 300, SHIP_WIDTH, SHIP_HEIGHT)
+    yellow = pygame.Rect(700, 300, SHIP_WIDTH, SHIP_HEIGHT)
+    #bullets
+    red_bullets = []
+    yellow_bullets = []
+    #health
+    red_hp = 10
+    yellow_hp = 10
+    #VELs
+    YELLOW_VEL = 6
+    RED_VEL = 6
+    #velocity
+    BULLET_VEL = 8
+    MAX_BULLETS_RED = 3
+    MAX_BULLETS_YELLOW = 3
+    grant =0
+    bullet_length_red = 10
+    bullet_size_red = 5
+    multiplier_red = 1
+    multiplier_yellow = 1
+
+    #ability charge
+    red_ability_charge = 20
+    yellow_ability_charge = 20
+    red_ability_charge_max = 100
+    yellow_ability_charge_max = 100
+
+    clock = pygame.time.Clock()
+
+    #timer
+    current_time = 0
+    button_pressed_time = 0
+
+    signal = True
+    winner_text = ''
+    run = True
+
+    #Choose Character Stage
+    left_character, right_character = choose.chooseCharacter()
+
+    while run:
+        #run the game at FPS
+        clock.tick(FPS)
+
+
+        current_time = pygame.time.get_ticks()
+        time_left = 1800 - (current_time - button_pressed_time)
+
+        #ability self-charge
+        if red_ability_charge <= red_ability_charge_max:
+            red_ability_charge += 1/10
+        if yellow_ability_charge <= yellow_ability_charge_max:
+            yellow_ability_charge += 1/10  
+        
+        red_bullets = skills.red_skill(red, red_bullets, bullet_length_red, bullet_size_red, MAX_BULLETS_RED)
+        yellow_bullets = skills.yellow_skill(yellow, yellow_bullets, MAX_BULLETS_YELLOW)
+
+
+
+        draw_winner(red_hp, yellow_hp, winner_text, red_score, yellow_score, red_bullets, yellow_bullets)
+        
+        #detect keyboard input
+        keys_pressed = pygame.key.get_pressed()
+
+        #spaceship flight control
+        yellow_handle_movement(keys_pressed, yellow, YELLOW_VEL)
+        red_handle_movement(keys_pressed, red, RED_VEL)
+        #bullet trajectory
+        handle_bullets(red_bullets, yellow_bullets, red, yellow,BULLET_VEL, multiplier_red, multiplier_yellow, signal)
+        #display img
+        choose.draw_window(red, yellow, red_bullets, yellow_bullets, red_hp, yellow_hp, red_ability_charge, yellow_ability_charge, right_character, left_character)
+
+    pygame.quit()
+
+if __name__ == "__main__":
+    main()

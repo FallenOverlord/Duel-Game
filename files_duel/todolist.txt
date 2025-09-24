@@ -1,0 +1,3 @@
+change effects to pygame events
+add player key instruction to pygame
+improve character selection process
